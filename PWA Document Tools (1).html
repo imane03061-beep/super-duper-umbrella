@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6366f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="DocTools">
+<meta name="mobile-web-app-capable" content="yes">
+<link id="pwaManifestLink" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Document%20Tools%22%2C%22short_name%22%3A%22DocTools%22%2C%22display%22%3A%22standalone%22%7D">
+<link id="pwaAppleIcon" rel="apple-touch-icon" href="">
+<title>Document Tools PWA</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+</script>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    margin: 0;
+    padding: calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(92px + var(--safe-bottom)) calc(18px + var(--safe-left));
+    background: #f4f6f9; color: #1f2937;
+    -webkit-tap-highlight-color: rgba(99, 102, 241, 0.14);
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #6b7280; margin: 0 0 12px; font-size: 14px; }
+  .card {
+    background: #fff; border-radius: 12px; padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px;
+  }
+  label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 6px; }
+  input[type="file"], select {
+    font-size: 14px; min-height: 44px; max-width: 100%;
+    border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; background: #fff;
+  }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .pair {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pair input {
+    width: 100%; padding: 10px 12px; font-size: 15px; min-height: 44px;
+    border: 1px solid #d1d5db; border-radius: 8px;
+  }
+  .pair input:focus, select:focus { outline: 2px solid #6366f1; border-color: transparent; }
+  .pair-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+  .toggles { display: flex; gap: 20px; margin: 12px 0; flex-wrap: wrap; }
+  .toggles label { font-weight: 500; display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; }
+  button {
+    padding: 10px 18px; font-size: 14px; font-weight: 600; min-height: 44px;
+    border: none; border-radius: 8px; cursor: pointer;
+    background: #6366f1; color: #fff; touch-action: manipulation;
+  }
+  button:hover { background: #4f46e5; }
+  button.secondary { background: #e5e7eb; color: #374151; }
+  button.secondary:hover { background: #d1d5db; }
+  button.ghost { background: #eef2ff; color: #4338ca; }
+  button.ghost:hover { background: #e0e7ff; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .status { font-size: 13px; color: #6b7280; margin-top: 10px; }
+  .preview {
+    white-space: pre-wrap; word-wrap: break-word;
+    background: #f9fafb; border: 1px solid #e5e7eb;
+    border-radius: 8px; padding: 14px; max-height: 420px;
+    overflow-y: auto; font-size: 14px; line-height: 1.55;
+  }
+  mark { background: #fde68a; padding: 1px 2px; border-radius: 3px; }
+  .hidden { display: none; }
+  .badge {
+    display: inline-block; background: #eef2ff; color: #4338ca;
+    font-size: 12px; padding: 3px 9px; border-radius: 999px; margin-left: 6px;
+  }
+  .badge.error { background: #fee2e2; color: #b91c1c; }
+  .badge.ok { background: #dcfce7; color: #166534; }
+  .tabs {
+    display: flex; gap: 4px; background: #e5e7eb; padding: 4px;
+    border-radius: 10px; margin-bottom: 18px; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    background: transparent; color: #4b5563; padding: 8px 14px; min-height: 44px;
+    font-size: 14px; font-weight: 600; border-radius: 8px; white-space: nowrap;
+    flex: 0 0 auto; transition: background .15s, color .15s;
+  }
+  .tab-btn:hover { background: rgba(255,255,255,.6); color: #1f2937; }
+  .tab-btn.active {
+    background: #fff; color: #1f2937;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08);
+  }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper button {
+    padding: 6px 12px; font-size: 18px; line-height: 1; min-width: 44px; min-height: 44px;
+    background: #e5e7eb; color: #1f2937;
+  }
+  .stepper button:hover { background: #d1d5db; }
+  .stepper input[type="number"] {
+    width: 76px; text-align: center; padding: 8px; font-size: 15px; min-height: 44px;
+    border: 1px solid #d1d5db; border-radius: 8px;
+  }
+  .section-item {
+    background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 14px; margin-bottom: 10px;
+  }
+  .section-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+  }
+  .section-title { font-weight: 600; font-size: 14px; color: #111827; }
+  .section-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .section-grid.split-row { grid-template-columns: 2fr 1fr 1fr; }
+  .section-grid input {
+    width: 100%; padding: 10px 12px; font-size: 15px; min-height: 44px;
+    border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
+  }
+  .section-grid input:focus { outline: 2px solid #6366f1; border-color: transparent; }
+  .section-grid input.invalid { border-color: #ef4444; background: #fef2f2; }
+  .field-hint { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .field-hint.error { color: #b91c1c; font-weight: 500; }
+  .result-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px;
+    background: #f9fafb; margin-bottom: 8px; gap: 12px; flex-wrap: wrap;
+  }
+  .result-meta { font-size: 14px; font-weight: 600; color: #1f2937; }
+  .result-sub { font-size: 12px; color: #6b7280; font-weight: 400; margin-top: 2px; }
+  .install-banner {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    flex-wrap: wrap; background: #eef2ff; border: 1px solid #c7d2fe;
+    color: #312e81; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;
+  }
+  .install-banner strong { display: block; font-size: 14px; }
+  .install-banner span { font-size: 12px; color: #4338ca; }
+  .mobile-nav {
+    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(10px);
+    border-top: 1px solid #e5e7eb;
+    padding: 6px calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(8px + var(--safe-left));
+    gap: 4px; overflow-x: auto; scrollbar-width: none;
+  }
+  .mobile-nav::-webkit-scrollbar { display: none; }
+  .mobile-nav button {
+    background: transparent; color: #4b5563; min-height: 48px; min-width: 72px;
+    padding: 6px 8px; flex: 1 0 auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; font-size: 11px; border-radius: 10px; white-space: nowrap;
+  }
+  .mobile-nav button.active { background: #eef2ff; color: #4338ca; }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60; background: rgba(17, 24, 39, 0.55);
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-card {
+    background: #fff; border-radius: 14px; max-width: 460px; width: 100%;
+    padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,.22);
+  }
+  .modal-card h2 { font-size: 18px; margin: 0 0 8px; }
+  .modal-card ol { margin: 10px 0 16px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #374151; }
+  .helper-list { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: #4b5563; line-height: 1.65; }
+  .icon-preview { display: inline-flex; align-items: center; gap: 10px; }
+  .icon-preview img { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #e5e7eb; }
+  #thumbs canvas { max-width: 100%; height: auto; display: block; margin: 0 auto 4px; border-radius: 4px; }
+  @media (max-width: 680px) {
+    body { padding-bottom: calc(88px + var(--safe-bottom)); }
+    .tabs { display: none; }
+    .mobile-nav { display: flex; }
+    .pair, .section-grid, .section-grid.split-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Document Tools</h1>
+      <p class="sub">Find &amp; replace, split PDFs, convert formats, edit PDFs, and install as a mobile PWA.</p>
+    </div>
+    <div class="row">
+      <button type="button" class="ghost" id="openInstallModalBtn">Install on Phone</button>
+    </div>
+  </div>
+
+  <!-- Install / Offline Guidance Banner -->
+  <div class="install-banner" id="installBanner" role="region" aria-label="App installation banner">
+    <div>
+      <strong id="installBannerTitle">Install DocTools on your phone</strong>
+      <span id="installBannerDesc">Add to your home screen for quick access and mobile sharing.</span>
+    </div>
+    <div class="row" style="gap:8px;">
+      <button type="button" id="bannerInstallBtn">Install app</button>
+      <button type="button" class="secondary" id="bannerDismissBtn" style="padding:8px 12px;">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Unified Desktop Tab Bar -->
+  <div class="tabs" role="tablist" aria-label="Tool switcher">
+    <button class="tab-btn active" id="tabFindBtn" data-tab="find" role="tab" aria-selected="true" aria-controls="panelFind">Find &amp; Replace</button>
+    <button class="tab-btn" id="tabSplitBtn" data-tab="split" role="tab" aria-selected="false" aria-controls="panelSplit">Split PDF</button>
+    <button class="tab-btn" id="tabConvertBtn" data-tab="convert" role="tab" aria-selected="false" aria-controls="panelConvert">Convert</button>
+    <button class="tab-btn" id="tabEditBtn" data-tab="edit" role="tab" aria-selected="false" aria-controls="panelEdit">Edit PDF</button>
+    <button class="tab-btn" id="tabInstallBtn" data-tab="install" role="tab" aria-selected="false" aria-controls="panelInstall">Install on Phone</button>
+  </div>
+
+  <!-- TAB 1: Find & Replace -->
+  <div id="panelFind" role="tabpanel" aria-labelledby="tabFindBtn">
+    <div class="card">
+      <label for="fileInput">1. Upload document (.txt, .md, .docx, .pdf)</label>
+      <input type="file" id="fileInput" accept=".txt,.md,.docx,.pdf">
+      <div class="status" id="fileStatus">No file loaded.</div>
+    </div>
+
+    <div class="card">
+      <label>2. Define replacements (up to 3)</label>
+      <div id="pairs">
+        <div class="pair">
+          <div>
+            <div class="pair-label">Find</div>
+            <input type="text" class="find" placeholder="e.g. I">
+          </div>
+          <div>
+            <div class="pair-label">Replace with</div>
+            <input type="text" class="replace" placeholder="e.g. you">
+          </div>
+        </div>
+        <div class="pair">
+          <div>
+            <div class="pair-label">Find</div>
+            <input type="text" class="find" placeholder="e.g. my">
+          </div>
+          <div>
+            <div class="pair-label">Replace with</div>
+            <input type="text" class="replace" placeholder="e.g. your">
+          </div>
+        </div>
+        <div class="pair">
+          <div>
+            <div class="pair-label">Find</div>
+            <input type="text" class="find" placeholder="e.g. me">
+          </div>
+          <div>
+            <div class="pair-label">Replace with</div>
+            <input type="text" class="replace" placeholder="e.g. you">
+          </div>
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label><input type="checkbox" id="caseSensitive"> Match case</label>
+        <label><input type="checkbox" id="wholeWord"> Whole word only</label>
+      </div>
+
+      <div class="row">
+        <button type="button" id="previewBtn" disabled>Preview changes</button>
+        <button type="button" id="applyBtn" class="secondary" disabled>Apply &amp; download</button>
+        <button type="button" id="shareReplacedBtn" class="ghost hidden">Share .txt</button>
+      </div>
+      <div class="status" id="actionStatus" aria-live="polite"></div>
+    </div>
+
+    <div class="card hidden" id="previewCard">
+      <label>3. Preview <span class="badge" id="matchCount"></span></label>
+      <div class="preview" id="previewBox"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Split PDF -->
+  <div id="panelSplit" class="hidden" role="tabpanel" aria-labelledby="tabSplitBtn">
+    <div class="card">
+      <label for="splitFileInput">1. Upload a PDF file</label>
+      <input type="file" id="splitFileInput" accept=".pdf,application/pdf">
+      <div class="status" id="splitFileStatus">No PDF loaded.</div>
+    </div>
+
+    <div class="card">
+      <label for="splitCountInput">2. How many output PDFs do you want to create?</label>
+      <div class="row">
+        <div class="stepper">
+          <button type="button" id="splitDecBtn" aria-label="Decrease section count">−</button>
+          <input type="number" id="splitCountInput" min="1" max="20" value="2">
+          <button type="button" id="splitIncBtn" aria-label="Increase section count">+</button>
+        </div>
+        <span class="status" style="margin:0;">Choose between 1 and 20 sections.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>3. Select the page range for each section <span class="badge" id="splitTotalPagesBadge">No PDF loaded</span></label>
+      <div class="field-hint" id="splitFormatHint" style="margin-bottom:12px;">Specify an optional name along with the "From page" and "To page" numbers.</div>
+      <div id="splitSectionsContainer"></div>
+      <div class="row" style="margin-top:14px;">
+        <button type="button" id="splitRunBtn" disabled>Split &amp; Download PDFs</button>
+      </div>
+      <div class="status" id="splitActionStatus" aria-live="polite"></div>
+    </div>
+
+    <div class="card hidden" id="splitResultsCard">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <label style="margin:0;">4. Generated PDFs <span class="badge ok" id="splitResultsBadge"></span></label>
+        <div class="row" style="gap:8px;">
+          <button type="button" id="splitShareAllBtn" class="ghost hidden">Share All</button>
+          <button type="button" id="splitDownloadAllBtn">Download All</button>
+        </div>
+      </div>
+      <div id="splitResultsList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Convert -->
+  <div id="panelConvert" class="hidden" role="tabpanel" aria-labelledby="tabConvertBtn">
+    <div class="card">
+      <label for="toPdfInput">Word, Excel, PowerPoint or images to PDF</label>
+      <input type="file" id="toPdfInput" multiple accept=".docx,.xlsx,.xls,.csv,.pptx,image/*">
+      <p class="status">Several files are merged into one PDF. Layout is simplified, especially for PowerPoint (text and pictures only).</p>
+      <button type="button" id="toPdfBtn">Convert to PDF</button>
+      <div class="status" id="toPdfStatus" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <label for="fromPdfInput">PDF to Word, Excel or PowerPoint</label>
+      <input type="file" id="fromPdfInput" accept=".pdf,application/pdf">
+      <p class="status">Extracts selectable text. Images and styling are not kept, and scanned PDFs do not work.</p>
+      <div class="row">
+        <select id="fromPdfType" aria-label="Output format">
+          <option value="docx">Word (.docx)</option>
+          <option value="xlsx">Excel (.xlsx)</option>
+          <option value="pptx">PowerPoint (.pptx)</option>
+        </select>
+        <button type="button" id="fromPdfBtn">Convert PDF</button>
+      </div>
+      <div class="status" id="fromPdfStatus" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: Edit PDF -->
+  <div id="panelEdit" class="hidden" role="tabpanel" aria-labelledby="tabEditBtn">
+    <div class="card">
+      <label for="editInput">Remove pages or text from a PDF</label>
+      <input type="file" id="editInput" accept=".pdf,application/pdf">
+      <div id="thumbs" class="row" style="max-height:420px;overflow-y:auto;padding:6px;margin:10px 0"></div>
+      <label for="removeText">Text to remove (optional)</label>
+      <div class="pair" style="grid-template-columns:1fr">
+        <input type="text" id="removeText" placeholder="Word or phrase on a single line">
+      </div>
+      <p class="status">Every match is erased. Pages with a match are saved as images, so the erased text cannot be recovered from them.</p>
+      <button type="button" id="editBtn">Save edited PDF</button>
+      <div class="status" id="editStatus" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- TAB 5: Install on Phone -->
+  <div id="panelInstall" class="hidden" role="tabpanel" aria-labelledby="tabInstallBtn">
+    <div class="card">
+      <div class="icon-preview" style="margin-bottom:12px;">
+        <img id="helperAppIconImg" alt="DocTools app icon">
+        <div>
+          <label style="margin:0;">Install on Phone</label>
+          <div class="status" style="margin:2px 0 0;" id="pwaStatusText">Checking PWA capabilities...</div>
+        </div>
+      </div>
+      <ol class="helper-list">
+        <li><strong>Android (Chrome / Edge):</strong> Open this page over HTTPS (or localhost), tap <strong>Install app</strong> above or open the browser menu (⋮) → <strong>Install app</strong> / <strong>Add to Home screen</strong>.</li>
+        <li><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share</strong> button (□↑) → scroll down → tap <strong>Add to Home Screen</strong>.</li>
+        <li><strong>Local file note:</strong> If opened via <code>file://</code> or a sandboxed preview iframe, browsers block Service Worker caching. Host this single <code>index.html</code> file on HTTPS (GitHub Pages, Netlify, Vercel, etc.) for full offline PWA support.</li>
+      </ol>
+      <div class="row" style="margin-top:14px;">
+        <button type="button" id="helperInstallBtn">Trigger Install / Guide</button>
+        <button type="button" class="secondary" id="helperDownloadManifestBtn">Download manifest.json</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Synchronized Mobile Bottom Navigation Bar -->
+<nav class="mobile-nav" aria-label="Mobile navigation">
+  <button type="button" class="active" id="navFindBtn" data-tab="find">
+    <span>✏️</span>
+    <span>Find</span>
+  </button>
+  <button type="button" id="navSplitBtn" data-tab="split">
+    <span>✂️</span>
+    <span>Split</span>
+  </button>
+  <button type="button" id="navConvertBtn" data-tab="convert">
+    <span>🔄</span>
+    <span>Convert</span>
+  </button>
+  <button type="button" id="navEditBtn" data-tab="edit">
+    <span>🗑️</span>
+    <span>Edit</span>
+  </button>
+  <button type="button" id="navInstallBtn" data-tab="install">
+    <span>📲</span>
+    <span>Install</span>
+  </button>
+</nav>
+
+<!-- Install Instructions Modal -->
+<div class="modal-backdrop hidden" id="installModal" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+  <div class="modal-card">
+    <h2 id="installModalTitle">Install DocTools on Your Phone</h2>
+    <p class="sub" id="installModalSubtitle" style="margin-bottom:8px;">Use DocTools in standalone full-screen mode from your home screen.</p>
+    <ol id="installModalSteps">
+      <li><strong>Android Chrome:</strong> Tap the browser menu (⋮) and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+      <li><strong>iPhone Safari:</strong> Tap <strong>Share</strong> (□↑), then tap <strong>Add to Home Screen</strong>.</li>
+      <li><strong>HTTPS Hosting:</strong> Service workers require HTTPS (not <code>file://</code>) to enable offline caching.</li>
+    </ol>
+    <div class="row" style="justify-content:flex-end;">
+      <button type="button" class="secondary" id="closeInstallModalBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  // --- Unified 5-Tab Controller ----------------------------------------
+  const TAB_PANELS = {
+    find: 'panelFind',
+    split: 'panelSplit',
+    convert: 'panelConvert',
+    edit: 'panelEdit',
+    install: 'panelInstall'
+  };
+
+  function activateTab(tabKey) {
+    if (!TAB_PANELS[tabKey]) return;
+    Object.entries(TAB_PANELS).forEach(([key, panelId]) => {
+      const panel = $(panelId);
+      if (panel) panel.classList.toggle('hidden', key !== tabKey);
+    });
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      const isActive = btn.getAttribute('data-tab') === tabKey;
+      btn.classList.toggle('active', isActive);
+      if (btn.getAttribute('role') === 'tab') {
+        btn.setAttribute('aria-selected', String(isActive));
+      }
+    });
+    const activeControl = document.querySelector(`.tabs [data-tab="${tabKey}"]`) ||
+                          document.querySelector(`.mobile-nav [data-tab="${tabKey}"]`);
+    if (activeControl && typeof activeControl.scrollIntoView === 'function') {
+      activeControl.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    }
+  }
+
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => activateTab(btn.getAttribute('data-tab')));
+  });
+
+  // --- PWA Manifest, Canvas PNG Icons, Install Modal & SW --------------
+  const manifestLink = $('pwaManifestLink');
+  const appleIconLink = $('pwaAppleIcon');
+  const helperIconImg = $('helperAppIconImg');
+  const pwaStatusText = $('pwaStatusText');
+  const installBanner = $('installBanner');
+  const installBannerTitle = $('installBannerTitle');
+  const installBannerDesc = $('installBannerDesc');
+  const bannerInstallBtn = $('bannerInstallBtn');
+  const bannerDismissBtn = $('bannerDismissBtn');
+  const openInstallModalBtn = $('openInstallModalBtn');
+  const helperInstallBtn = $('helperInstallBtn');
+  const helperDownloadManifestBtn = $('helperDownloadManifestBtn');
+  const installModal = $('installModal');
+  const closeInstallModalBtn = $('closeInstallModalBtn');
+  const installModalSubtitle = $('installModalSubtitle');
+
+  let deferredPrompt = null;
+
+  function generatePngIconDataUrl(size) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#6366f1');
+      grad.addColorStop(1, '#4338ca');
+      const r = size * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(r, 0);
+      ctx.arcTo(size, 0, size, size, r);
+      ctx.arcTo(size, size, 0, size, r);
+      ctx.arcTo(0, size, 0, 0, r);
+      ctx.arcTo(0, 0, size, 0, r);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      const pad = size * 0.26;
+      const w = size - pad * 2;
+      const h = size - pad * 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(pad, pad, w * 0.78, h);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(pad + w * 0.42, pad + h * 0.56, w * 0.58, h * 0.44);
+      return canvas.toDataURL('image/png');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  const icon192 = generatePngIconDataUrl(192);
+  const icon512 = generatePngIconDataUrl(512);
+  const fallbackSvgIcon = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">' +
+    '<rect width="128" height="128" rx="28" fill="#6366f1"/>' +
+    '<rect x="30" y="24" width="56" height="80" rx="8" fill="#fff"/>' +
+    '<rect x="64" y="68" width="38" height="36" rx="8" fill="#fde68a"/>' +
+    '</svg>'
+  );
+
+  const activeIcon192 = icon192 || fallbackSvgIcon;
+  const activeIcon512 = icon512 || fallbackSvgIcon;
+  if (appleIconLink) appleIconLink.href = activeIcon192;
+  if (helperIconImg) helperIconImg.src = activeIcon192;
+
+  const manifestObj = {
+    name: 'Document Tools PWA',
+    short_name: 'DocTools',
+    description: 'Find & replace, split PDFs, convert office/image files, and edit PDFs.',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    orientation: 'portrait-primary',
+    background_color: '#f4f6f9',
+    theme_color: '#6366f1',
+    icons: [
+      { src: activeIcon192, sizes: '192x192', type: icon192 ? 'image/png' : 'image/svg+xml', purpose: 'any maskable' },
+      { src: activeIcon512, sizes: '512x512', type: icon512 ? 'image/png' : 'image/svg+xml', purpose: 'any maskable' }
+    ]
+  };
+
+  try {
+    if (manifestLink) {
+      manifestLink.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj)));
+    }
+  } catch (err) {
+    console.warn('Manifest fallback:', err);
+  }
+
+  function isIosSafari() {
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    return isIos && !isStandalone;
+  }
+
+  function isStandaloneMode() {
+    return window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  }
+
+  function openInstallModal() {
+    if (isIosSafari()) {
+      installModalSubtitle.textContent = 'On iPhone/iPad Safari, tap Share (□↑) and choose "Add to Home Screen".';
+    } else if (deferredPrompt) {
+      installModalSubtitle.textContent = 'Your browser supports one-tap PWA installation.';
+    } else {
+      installModalSubtitle.textContent = 'Use your browser menu to install or add DocTools to your home screen.';
+    }
+    installModal.classList.remove('hidden');
+  }
+
+  async function triggerInstallFlow() {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      if (choice && choice.outcome === 'accepted') installBanner.classList.add('hidden');
+      return;
+    }
+    openInstallModal();
+  }
+
+  if (isStandaloneMode()) {
+    installBanner.classList.add('hidden');
+    pwaStatusText.textContent = 'Running in standalone app mode.';
+  } else if (isIosSafari()) {
+    installBannerTitle.textContent = 'Add DocTools to iPhone Home Screen';
+    installBannerDesc.textContent = 'Tap Install for Safari Share → Add to Home Screen steps.';
+    bannerInstallBtn.textContent = 'How to install';
+    pwaStatusText.textContent = 'iOS Safari detected — use Share → Add to Home Screen.';
+  } else {
+    pwaStatusText.textContent = 'Ready for home-screen install on supported HTTPS origins.';
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBannerTitle.textContent = 'Install DocTools app';
+    installBannerDesc.textContent = 'One-tap install available for your device.';
+    bannerInstallBtn.textContent = 'Install app';
+    installBanner.classList.remove('hidden');
+    pwaStatusText.textContent = 'Install prompt ready.';
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    installBanner.classList.add('hidden');
+    pwaStatusText.textContent = 'DocTools installed on your device.';
+  });
+
+  bannerInstallBtn.addEventListener('click', triggerInstallFlow);
+  helperInstallBtn.addEventListener('click', triggerInstallFlow);
+  openInstallModalBtn.addEventListener('click', openInstallModal);
+  closeInstallModalBtn.addEventListener('click', () => installModal.classList.add('hidden'));
+  installModal.addEventListener('click', (e) => { if (e.target === installModal) installModal.classList.add('hidden'); });
+  bannerDismissBtn.addEventListener('click', () => installBanner.classList.add('hidden'));
+
+  function triggerDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function saveData(data, name, type) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type });
+    const url = URL.createObjectURL(blob);
+    triggerDownload(url, name);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return blob;
+  }
+
+  helperDownloadManifestBtn.addEventListener('click', () => {
+    saveData(JSON.stringify(manifestObj, null, 2), 'manifest.json', 'application/manifest+json');
+  });
+
+  const isSecureContextOrigin =
+    window.isSecureContext &&
+    (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+
+  if ('serviceWorker' in navigator && isSecureContextOrigin) {
+    const swCode = `
+      const CACHE_NAME = 'doctools-pwa-v2';
+      self.addEventListener('install', (event) => {
+        self.skipWaiting();
+        event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./']).catch(() => {})));
+      });
+      self.addEventListener('activate', (event) => {
+        event.waitUntil(self.clients.claim());
+      });
+      self.addEventListener('fetch', (event) => {
+        if (event.request.method !== 'GET') return;
+        event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+      });
+    `;
+    try {
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl, { scope: './' })
+        .then(() => { pwaStatusText.textContent = 'Service Worker active (offline fallback enabled).'; })
+        .catch(() => {})
+        .finally(() => setTimeout(() => URL.revokeObjectURL(swUrl), 5000));
+    } catch (_) {}
+  }
+
+  const DocToolsPWA = {
+    canShareFiles(files) {
+      return Boolean(navigator.share && typeof navigator.canShare === 'function' && navigator.canShare({ files }));
+    },
+    async shareFiles(files, title) {
+      if (!this.canShareFiles(files)) return false;
+      await navigator.share({ files, title });
+      return true;
+    }
+  };
+
+  // --- Shared Lazy CDN Loader -------------------------------------------
+  const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/';
+  const LIB_URLS = {
+    zip: CDN + 'jszip/3.10.1/jszip.min.js',
+    xlsx: CDN + 'xlsx/0.18.5/xlsx.full.min.js',
+    h2c: CDN + 'html2canvas/1.4.1/html2canvas.min.js',
+    pptx: 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'
+  };
+  const loadedLibs = {};
+  const needLib = (k) => loadedLibs[k] || (loadedLibs[k] = new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = LIB_URLS[k];
+    s.onload = ok;
+    s.onerror = () => {
+      delete loadedLibs[k];
+      s.remove();
+      no(new Error('Could not load a library. Check your internet connection.'));
+    };
+    document.head.appendChild(s);
+  }));
+
+  const escHtml = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const baseName = (f) => f.name.replace(/\.[^.]+$/, '') || 'document';
+  const openPdfJs = async (f) => pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+  const canvasToJpegBytes = (c) => new Promise((r) => c.toBlob((b) => b.arrayBuffer().then(r), 'image/jpeg', 0.92));
+
+  // --- 1. Find & Replace ------------------------------------------------
+  let originalText = '';
+  let replaceSourceName = '';
+  let lastReplacedFile = null;
+
+  async function extractPdfText(file) {
+    const pdf = await openPdfJs(file);
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map((it) => it.str).join(' ') + '\n\n';
+    }
+    return text;
+  }
+
+  $('fileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    replaceSourceName = file.name;
+    $('fileStatus').textContent = 'Loading ' + file.name + '...';
+    $('previewCard').classList.add('hidden');
+    $('shareReplacedBtn').classList.add('hidden');
+    $('previewBox').innerHTML = '';
+    $('actionStatus').textContent = '';
+    try {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'txt' || ext === 'md') originalText = await file.text();
+      else if (ext === 'docx') originalText = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+      else if (ext === 'pdf') originalText = await extractPdfText(file);
+      else throw new Error('Unsupported file type: .' + ext);
+      $('fileStatus').textContent = `Loaded: ${file.name} (${originalText.length} characters)`;
+      $('previewBtn').disabled = false;
+      $('applyBtn').disabled = false;
+    } catch (err) {
+      $('fileStatus').textContent = 'Error: ' + err.message;
+      $('previewBtn').disabled = true;
+      $('applyBtn').disabled = true;
+    }
+  });
+
+  const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const getReplacements = () => [...document.querySelectorAll('#pairs .pair')]
+    .map((p) => ({ find: p.querySelector('.find').value, replace: p.querySelector('.replace').value }))
+    .filter((r) => r.find.length > 0);
+
+  function buildRegex(find, matchCase, wholeWordOnly) {
+    let pattern = escapeRegExp(find);
+    if (wholeWordOnly) {
+      if (/^\w/.test(find)) pattern = '\\b' + pattern;
+      if (/\w$/.test(find)) pattern = pattern + '\\b';
+    }
+    return new RegExp(pattern, matchCase ? 'g' : 'gi');
+  }
+
+  function applyReplacements(text, reps, matchCase, wholeWordOnly) {
+    let result = text;
+    let count = 0;
+    reps.forEach(({ find, replace }) => {
+      result = result.replace(buildRegex(find, matchCase, wholeWordOnly), () => { count++; return replace; });
+    });
+    return { result, count };
+  }
+
+  function highlightChanges(original, reps, matchCase, wholeWordOnly) {
+    if (!reps.length) return escHtml(original);
+    const parts = reps.map((r) => {
+      let p = escapeRegExp(r.find);
+      if (wholeWordOnly) {
+        if (/^\w/.test(r.find)) p = '\\b' + p;
+        if (/\w$/.test(r.find)) p = p + '\\b';
+      }
+      return '(' + p + ')';
+    });
+    const re = new RegExp(parts.join('|'), matchCase ? 'g' : 'gi');
+    const safe = original.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return safe.replace(re, (m) => '<mark>' + m + '</mark>');
+  }
+
+  $('previewBtn').addEventListener('click', () => {
+    const reps = getReplacements();
+    if (!reps.length) { $('actionStatus').textContent = 'Add at least one find/replace pair.'; return; }
+    const { count } = applyReplacements(originalText, reps, $('caseSensitive').checked, $('wholeWord').checked);
+    $('previewCard').classList.remove('hidden');
+    $('previewBox').innerHTML = highlightChanges(originalText, reps, $('caseSensitive').checked, $('wholeWord').checked);
+    $('matchCount').textContent = count + (count === 1 ? ' match' : ' matches');
+    $('actionStatus').textContent = `Preview generated. ${count} replacement(s) will be made.`;
+  });
+
+  $('applyBtn').addEventListener('click', () => {
+    const reps = getReplacements();
+    if (!reps.length) { $('actionStatus').textContent = 'Add at least one find/replace pair.'; return; }
+    const { result, count } = applyReplacements(originalText, reps, $('caseSensitive').checked, $('wholeWord').checked);
+    const outName = baseName({ name: replaceSourceName }) + '-replaced.txt';
+    const blob = saveData(result, outName, 'text/plain;charset=utf-8');
+    lastReplacedFile = new File([blob], outName, { type: 'text/plain;charset=utf-8' });
+    if (DocToolsPWA.canShareFiles([lastReplacedFile])) $('shareReplacedBtn').classList.remove('hidden');
+    $('previewCard').classList.remove('hidden');
+    $('previewBox').textContent = result;
+    $('matchCount').textContent = count + (count === 1 ? ' match' : ' matches');
+    $('actionStatus').textContent = `Applied ${count} replacement(s). Downloading ${outName}...`;
+  });
+
+  $('shareReplacedBtn').addEventListener('click', async () => {
+    if (!lastReplacedFile) return;
+    try {
+      await DocToolsPWA.shareFiles([lastReplacedFile], lastReplacedFile.name);
+      $('actionStatus').textContent = 'Shared ' + lastReplacedFile.name;
+    } catch (err) {
+      if (err && err.name !== 'AbortError') $('actionStatus').textContent = 'Share failed: ' + err.message;
+    }
+  });
+
+  // --- 2. Split PDF -----------------------------------------------------
+  let splitPdfBytes = null;
+  let splitTotalPages = 0;
+  let sectionState = [{ name: '', from: '', to: '' }, { name: '', from: '', to: '' }];
+  let generatedFiles = [];
+
+  const formatBytes = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+  const sanitizePdfName = (name, fallback) => {
+    const cleaned = (name || '').trim().replace(/[\\/:*?"<>|]+/g, '-');
+    if (!cleaned) return fallback;
+    return cleaned.toLowerCase().endsWith('.pdf') ? cleaned : cleaned + '.pdf';
+  };
+
+  function validateSectionRange(sec, maxPages) {
+    const fromStr = String(sec.from ?? '').trim();
+    const toStr = String(sec.to ?? '').trim();
+    if (!fromStr || !toStr) return { indices: [], error: 'Enter both "From page" and "To page".' };
+    const from = Number(fromStr), to = Number(toStr);
+    if (!Number.isInteger(from) || !Number.isInteger(to)) return { indices: [], error: 'Page numbers must be whole numbers.' };
+    if (from < 1 || to < 1) return { indices: [], error: 'Page numbers must be at least 1.' };
+    if (maxPages > 0 && (from > maxPages || to > maxPages)) return { indices: [], error: `Pages must be between 1 and ${maxPages}.` };
+    if (from > to) return { indices: [], error: '"From page" cannot be greater than "To page".' };
+    const indices = [];
+    for (let p = from; p <= to; p++) indices.push(p - 1);
+    return { indices, from, to, error: null };
+  }
+
+  function revokeGeneratedUrls() {
+    generatedFiles.forEach((item) => { if (item.url) URL.revokeObjectURL(item.url); });
+    generatedFiles = [];
+  }
+
+  function updateSectionBadgeAndHint(index) {
+    const row = $('splitSectionsContainer').children[index];
+    if (!row) return;
+    const badge = row.querySelector('.section-page-badge');
+    const fromInput = row.querySelector('.section-from-input');
+    const toInput = row.querySelector('.section-to-input');
+    const hint = row.querySelector('.section-range-hint');
+    const sec = sectionState[index];
+
+    if (!String(sec.from ?? '').trim() && !String(sec.to ?? '').trim()) {
+      badge.textContent = '0 pages';
+      badge.className = 'badge section-page-badge';
+      fromInput.classList.remove('invalid');
+      toInput.classList.remove('invalid');
+      hint.textContent = splitTotalPages ? `Choose pages between 1 and ${splitTotalPages}.` : 'Upload a PDF to set valid page bounds.';
+      hint.className = 'field-hint section-range-hint';
+      return;
+    }
+    const res = validateSectionRange(sec, splitTotalPages);
+    if (res.error) {
+      badge.textContent = 'Invalid';
+      badge.className = 'badge error section-page-badge';
+      fromInput.classList.add('invalid');
+      toInput.classList.add('invalid');
+      hint.textContent = res.error;
+      hint.className = 'field-hint error section-range-hint';
+    } else {
+      const n = res.indices.length;
+      badge.textContent = n + (n === 1 ? ' page' : ' pages');
+      badge.className = 'badge ok section-page-badge';
+      fromInput.classList.remove('invalid');
+      toInput.classList.remove('invalid');
+      hint.textContent = `Pages ${res.from} to ${res.to} (${n} ${n === 1 ? 'page' : 'pages'}).`;
+      hint.className = 'field-hint section-range-hint';
+    }
+  }
+
+  function renderSections() {
+    const container = $('splitSectionsContainer');
+    container.innerHTML = '';
+    sectionState.forEach((sec, idx) => {
+      const card = document.createElement('div');
+      card.className = 'section-item';
+      const header = document.createElement('div');
+      header.className = 'section-header';
+      header.innerHTML = `<div class="section-title">Section ${idx + 1}</div><span class="badge section-page-badge">0 pages</span>`;
+      const grid = document.createElement('div');
+      grid.className = 'section-grid split-row';
+
+      const nameWrap = document.createElement('div');
+      nameWrap.innerHTML = '<div class="pair-label">Output file name (optional)</div>';
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text'; nameInput.value = sec.name; nameInput.placeholder = `part-${idx + 1}.pdf`;
+      nameInput.addEventListener('input', () => { sectionState[idx].name = nameInput.value; });
+      nameWrap.appendChild(nameInput);
+
+      const fromWrap = document.createElement('div');
+      fromWrap.innerHTML = '<div class="pair-label">From page</div>';
+      const fromInput = document.createElement('input');
+      fromInput.type = 'number'; fromInput.min = '1';
+      if (splitTotalPages > 0) fromInput.max = String(splitTotalPages);
+      fromInput.className = 'section-from-input'; fromInput.value = sec.from; fromInput.placeholder = '1';
+      fromInput.addEventListener('input', () => { sectionState[idx].from = fromInput.value; updateSectionBadgeAndHint(idx); });
+      fromWrap.appendChild(fromInput);
+
+      const toWrap = document.createElement('div');
+      toWrap.innerHTML = '<div class="pair-label">To page</div>';
+      const toInput = document.createElement('input');
+      toInput.type = 'number'; toInput.min = '1';
+      if (splitTotalPages > 0) toInput.max = String(splitTotalPages);
+      toInput.className = 'section-to-input'; toInput.value = sec.to; toInput.placeholder = splitTotalPages ? String(splitTotalPages) : '1';
+      toInput.addEventListener('input', () => { sectionState[idx].to = toInput.value; updateSectionBadgeAndHint(idx); });
+      toWrap.appendChild(toInput);
+
+      const hint = document.createElement('div');
+      hint.className = 'field-hint section-range-hint';
+      grid.append(nameWrap, fromWrap, toWrap);
+      card.append(header, grid, hint);
+      container.appendChild(card);
+      updateSectionBadgeAndHint(idx);
+    });
+  }
+
+  function setSectionCount(nextCount) {
+    const clamped = Math.max(1, Math.min(20, parseInt(nextCount, 10) || 1));
+    $('splitCountInput').value = clamped;
+    while (sectionState.length < clamped) sectionState.push({ name: '', from: '', to: '' });
+    if (sectionState.length > clamped) sectionState = sectionState.slice(0, clamped);
+    renderSections();
+  }
+
+  $('splitDecBtn').addEventListener('click', () => setSectionCount(Number($('splitCountInput').value) - 1));
+  $('splitIncBtn').addEventListener('click', () => setSectionCount(Number($('splitCountInput').value) + 1));
+  $('splitCountInput').addEventListener('change', () => setSectionCount($('splitCountInput').value));
+
+  $('splitFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    revokeGeneratedUrls();
+    $('splitResultsCard').classList.add('hidden');
+    $('splitResultsList').innerHTML = '';
+    $('splitActionStatus').textContent = '';
+    $('splitFileStatus').textContent = 'Loading ' + file.name + '...';
+    $('splitRunBtn').disabled = true;
+    try {
+      const buf = await file.arrayBuffer();
+      const loadedDoc = await PDFLib.PDFDocument.load(buf);
+      splitPdfBytes = buf;
+      splitTotalPages = loadedDoc.getPageCount();
+      $('splitFileStatus').textContent = `Loaded: ${file.name} (${splitTotalPages} ${splitTotalPages === 1 ? 'page' : 'pages'})`;
+      $('splitTotalPagesBadge').textContent = `${splitTotalPages} ${splitTotalPages === 1 ? 'page' : 'pages'} total`;
+      $('splitFormatHint').textContent = `Enter a valid range for each section (1 to ${splitTotalPages}).`;
+      $('splitRunBtn').disabled = false;
+      renderSections();
+    } catch (err) {
+      splitPdfBytes = null;
+      splitTotalPages = 0;
+      $('splitFileStatus').textContent = 'Error loading PDF: ' + err.message;
+      $('splitTotalPagesBadge').textContent = 'No PDF loaded';
+    }
+  });
+
+  $('splitRunBtn').addEventListener('click', async () => {
+    if (!splitPdfBytes) { $('splitActionStatus').textContent = 'Please upload a PDF file first.'; return; }
+    const parsedSections = [];
+    for (let i = 0; i < sectionState.length; i++) {
+      updateSectionBadgeAndHint(i);
+      const parsed = validateSectionRange(sectionState[i], splitTotalPages);
+      if (parsed.error) { $('splitActionStatus').textContent = `Section ${i + 1}: ${parsed.error}`; return; }
+      parsedSections.push({
+        label: `Section ${i + 1}`,
+        filename: sanitizePdfName(sectionState[i].name, `part-${i + 1}.pdf`),
+        indices: parsed.indices
+      });
+    }
+    $('splitRunBtn').disabled = true;
+    $('splitActionStatus').textContent = 'Generating PDFs...';
+    revokeGeneratedUrls();
+    $('splitResultsList').innerHTML = '';
+    $('splitShareAllBtn').classList.add('hidden');
+    try {
+      const sourceDoc = await PDFLib.PDFDocument.load(splitPdfBytes);
+      const shareableFiles = [];
+      for (let i = 0; i < parsedSections.length; i++) {
+        const sec = parsedSections[i];
+        const outDoc = await PDFLib.PDFDocument.create();
+        const copiedPages = await outDoc.copyPages(sourceDoc, sec.indices);
+        copiedPages.forEach((p) => outDoc.addPage(p));
+        const outBytes = await outDoc.save();
+        const blob = new Blob([outBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const item = { label: sec.label, filename: sec.filename, pageCount: sec.indices.length, size: outBytes.byteLength, url };
+        generatedFiles.push(item);
+
+        const row = document.createElement('div');
+        row.className = 'result-item';
+        row.innerHTML = `<div><div class="result-meta">${escHtml(item.filename)}</div><div class="result-sub">${item.label} • ${item.pageCount} ${item.pageCount === 1 ? 'page' : 'pages'} • ${formatBytes(item.size)}</div></div>`;
+        const actions = document.createElement('div');
+        actions.className = 'row';
+        actions.style.gap = '8px';
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button'; dlBtn.className = 'secondary'; dlBtn.textContent = 'Download PDF';
+        dlBtn.addEventListener('click', () => triggerDownload(item.url, item.filename));
+        actions.appendChild(dlBtn);
+
+        const fileObj = new File([blob], item.filename, { type: 'application/pdf' });
+        if (DocToolsPWA.canShareFiles([fileObj])) {
+          shareableFiles.push(fileObj);
+          const shareBtn = document.createElement('button');
+          shareBtn.type = 'button'; shareBtn.className = 'ghost'; shareBtn.textContent = 'Share';
+          shareBtn.addEventListener('click', async () => {
+            try { await DocToolsPWA.shareFiles([fileObj], item.filename); }
+            catch (err) { if (err && err.name !== 'AbortError') $('splitActionStatus').textContent = 'Share failed: ' + err.message; }
+          });
+          actions.appendChild(shareBtn);
+        }
+        row.appendChild(actions);
+        $('splitResultsList').appendChild(row);
+      }
+      if (shareableFiles.length && DocToolsPWA.canShareFiles(shareableFiles)) $('splitShareAllBtn').classList.remove('hidden');
+      $('splitResultsBadge').textContent = `${generatedFiles.length} ${generatedFiles.length === 1 ? 'file' : 'files'} ready`;
+      $('splitResultsCard').classList.remove('hidden');
+      $('splitActionStatus').textContent = `Done! Created ${generatedFiles.length} PDF file(s). Downloading...`;
+      generatedFiles.forEach((item, idx) => setTimeout(() => triggerDownload(item.url, item.filename), idx * 250));
+    } catch (err) {
+      $('splitActionStatus').textContent = 'Error splitting PDF: ' + err.message;
+    } finally {
+      $('splitRunBtn').disabled = false;
+    }
+  });
+
+  $('splitDownloadAllBtn').addEventListener('click', () => {
+    generatedFiles.forEach((item, idx) => setTimeout(() => triggerDownload(item.url, item.filename), idx * 250));
+  });
+
+  $('splitShareAllBtn').addEventListener('click', async () => {
+    if (!generatedFiles.length) return;
+    try {
+      const files = await Promise.all(generatedFiles.map(async (item) => {
+        const blob = await fetch(item.url).then((r) => r.blob());
+        return new File([blob], item.filename, { type: 'application/pdf' });
+      }));
+      if (DocToolsPWA.canShareFiles(files)) await DocToolsPWA.shareFiles(files, 'Split PDFs');
+    } catch (err) {
+      if (err && err.name !== 'AbortError') $('splitActionStatus').textContent = 'Share failed: ' + err.message;
+    }
+  });
+
+  renderSections();
+
+  // --- 3. Convert (To/From PDF) ----------------------------------------
+  const mkDiv = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d; };
+
+  async function htmlToPdf(blocks, out, wide) {
+    await needLib('h2c');
+    const W = wide ? 1123 : 794, H = wide ? 794 : 1123;
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff;color:#000;font:14px/1.45 Arial,sans-serif';
+    const css = '<style>.pg img{max-width:100%;max-height:600px}.pg table{border-collapse:collapse;width:100%}.pg td,.pg th{border:1px solid #999;padding:3px 5px;word-break:break-word}</style>';
+    document.body.appendChild(host);
+    let page, body;
+    const newPage = () => {
+      host.innerHTML = css;
+      page = document.createElement('div'); page.className = 'pg';
+      page.style.cssText = `width:${W}px;min-height:${H}px;padding:48px;box-sizing:border-box`;
+      body = document.createElement('div'); body.style.display = 'flow-root';
+      page.appendChild(body); host.appendChild(page);
+    };
+    const flush = async () => {
+      await Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+      const c = await html2canvas(page, { scale: 1.5, backgroundColor: '#fff' });
+      const img = await out.embedJpg(await canvasToJpegBytes(c));
+      const pw = wide ? 842 : 595, ph = wide ? 595 : 842, k = Math.min(pw / c.width, ph / c.height);
+      out.addPage([pw, ph]).drawImage(img, { x: 0, y: ph - c.height * k, width: c.width * k, height: c.height * k });
+    };
+    try {
+      for (const group of blocks) {
+        newPage();
+        for (const el of group) {
+          body.appendChild(el);
+          if (body.offsetHeight > H - 96 && body.children.length > 1) { el.remove(); await flush(); newPage(); body.appendChild(el); }
+        }
+        await flush();
+      }
+    } finally { host.remove(); }
+  }
+
+  async function docxBlocks(f) {
+    const r = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+    const out = [];
+    for (const el of [...mkDiv(r.value).children]) {
+      if (el.tagName === 'TABLE') {
+        for (const tr of el.querySelectorAll('tr')) {
+          const t = document.createElement('table'); t.style.tableLayout = 'fixed'; t.appendChild(tr); out.push(t);
+        }
+      } else if (/^(UL|OL)$/.test(el.tagName)) {
+        [...el.children].forEach((li, i) => {
+          const u = document.createElement(el.tagName); u.style.margin = '0';
+          if (el.tagName === 'OL') u.start = i + 1;
+          u.appendChild(li.cloneNode(true)); out.push(u);
+        });
+      } else out.push(el);
+    }
+    return [out];
+  }
+
+  async function sheetBlocks(f) {
+    await needLib('xlsx');
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    return wb.SheetNames.map((n) => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+      const cols = Math.max(1, ...rows.map((r) => r.length));
+      return [mkDiv('<h3>' + escHtml(n) + '</h3>'), ...rows.map((r) => mkDiv('<table style="table-layout:fixed;font-size:11px"><tr>' + Array.from({ length: cols }, (_, i) => '<td>' + escHtml(r[i] ?? '') + '&nbsp;</td>').join('') + '</tr></table>'))];
+    });
+  }
+
+  async function slideBlocks(f) {
+    await needLib('zip');
+    const z = await JSZip.loadAsync(await f.arrayBuffer());
+    const num = (n) => +n.match(/(\d+)\.xml$/)[1];
+    const names = Object.keys(z.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b));
+    const xml = async (n) => new DOMParser().parseFromString(await z.file(n).async('string'), 'application/xml');
+    const groups = [];
+    for (const n of names) {
+      const g = [];
+      for (const p of (await xml(n)).getElementsByTagName('a:p')) {
+        const t = [...p.getElementsByTagName('a:t')].map((x) => x.textContent).join('');
+        if (t.trim()) g.push(mkDiv('<p style="font-size:' + (g.length ? 18 : 28) + 'px">' + escHtml(t) + '</p>'));
+      }
+      const rel = n.replace('slides/', 'slides/_rels/') + '.rels';
+      if (z.file(rel)) {
+        for (const r of (await xml(rel)).getElementsByTagName('Relationship')) {
+          const t = r.getAttribute('Target'), m = t && t.match(/\.(png|jpe?g|gif)$/i);
+          const file = m && z.file('ppt/' + t.replace(/^(\.\.\/|\/ppt\/)/, ''));
+          if (file) g.push(mkDiv('<img style="max-height:320px" src="data:image/' + m[1].toLowerCase().replace('jpg', 'jpeg') + ';base64,' + await file.async('base64') + '">'));
+        }
+      }
+      groups.push(g);
+    }
+    return groups;
+  }
+
+  async function addImageToPdf(f, out) {
+    const bmp = await createImageBitmap(f);
+    const c = document.createElement('canvas'), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    c.width = bmp.width * k; c.height = bmp.height * k;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const img = await out.embedJpg(await canvasToJpegBytes(c)), land = c.width > c.height, pw = land ? 842 : 595, ph = land ? 595 : 842;
+    const s = Math.min((pw - 40) / c.width, (ph - 40) / c.height);
+    out.addPage([pw, ph]).drawImage(img, { x: (pw - c.width * s) / 2, y: (ph - c.height * s) / 2, width: c.width * s, height: c.height * s });
+  }
+
+  async function extractLines(page) {
+    const items = (await page.getTextContent()).items.filter((i) => i.str.trim()).sort((a, b) => b.transform[5] - a.transform[5]);
+    const rows = [];
+    for (const i of items) {
+      const r = rows[rows.length - 1];
+      if (r && Math.abs(r.y - i.transform[5]) < 4) r.items.push(i);
+      else rows.push({ y: i.transform[5], items: [i] });
+    }
+    rows.forEach((r) => r.items.sort((a, b) => a.transform[4] - b.transform[4]));
+    return rows;
+  }
+
+  function rowCells(row) {
+    const out = []; let end = null;
+    for (const i of row.items) {
+      const x = i.transform[4], gap = end === null ? 0 : x - end, size = Math.abs(i.transform[3]) || 10;
+      if (end === null || gap > size * 1.2) out.push({ x, t: i.str, size });
+      else out[out.length - 1].t += (gap > size * 0.15 ? ' ' : '') + i.str;
+      end = x + i.width;
+    }
+    return out;
+  }
+
+  async function convertFromPdf(f, type) {
+    const pdf = await openPdfJs(f), pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const p = await pdf.getPage(n);
+      pages.push({ rows: (await extractLines(p)).map((r) => ({ y: r.y, c: rowCells(r) })), view: p.getViewport({ scale: 1 }) });
+    }
+    if (!pages.some((p) => p.rows.length)) throw new Error('This PDF has no selectable text (it is probably a scan), so it cannot be converted.');
+    if (type === 'docx') {
+      await needLib('zip');
+      const clean = (s) => escHtml(s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ''));
+      const body = pages.map((p) => p.rows.map((r) => '<w:p><w:r><w:t xml:space="preserve">' + clean(r.c.map((c) => c.t).join('    ')) + '</w:t></w:r></w:p>').join('')).join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+      const z = new JSZip(), ns = 'http://schemas.openxmlformats.org/';
+      z.file('[Content_Types].xml', `<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+      z.file('_rels/.rels', `<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+      z.file('word/document.xml', `<w:document xmlns:w="${ns}wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`);
+      saveData(await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), baseName(f) + '.docx');
+    } else if (type === 'xlsx') {
+      await needLib('xlsx');
+      const wb = XLSX.utils.book_new();
+      pages.forEach((p, i) => {
+        const cols = [];
+        p.rows.flatMap((r) => r.c.map((c) => c.x)).sort((a, b) => a - b).forEach((x) => { if (!cols.length || x - cols[cols.length - 1] > 25) cols.push(x); });
+        const data = p.rows.map((r) => {
+          const a = Array(cols.length).fill('');
+          r.c.forEach((c) => { let k = 0; while (k + 1 < cols.length && cols[k + 1] <= c.x + 1) k++; a[k] = (a[k] ? a[k] + ' ' : '') + c.t; });
+          return a;
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Page ' + (i + 1));
+      });
+      XLSX.writeFile(wb, baseName(f) + '.xlsx');
+    } else {
+      await needLib('pptx');
+      const P = new PptxGenJS(), v = pages[0].view, W = v.width / 72, H = v.height / 72;
+      P.defineLayout({ name: 'PDF', width: W, height: H }); P.layout = 'PDF';
+      pages.forEach((p) => {
+        const s = P.addSlide();
+        p.rows.forEach((r) => r.c.forEach((c) => {
+          const [x, y] = p.view.convertToViewportPoint(c.x, r.y), left = x / 72, top = Math.max(0, (y - c.size) / 72);
+          s.addText(c.t, { x: left, y: top, w: Math.max(0.5, W - left), h: c.size * 1.3 / 72, fontSize: Math.max(6, c.size * 0.95), margin: 0, wrap: false });
+        }));
+      });
+      await P.writeFile({ fileName: baseName(f) + '.pptx' });
+    }
+  }
+
+  async function runJob(btn, statusEl, job) {
+    btn.disabled = true;
+    statusEl.textContent = 'Working…';
+    try { statusEl.textContent = (await job()) || 'Done. Check your downloads.'; }
+    catch (e) { statusEl.textContent = 'Failed: ' + (e.message || e); }
+    btn.disabled = false;
+  }
+
+  $('toPdfBtn').addEventListener('click', () => runJob($('toPdfBtn'), $('toPdfStatus'), async () => {
+    const files = [...$('toPdfInput').files];
+    if (!files.length) throw new Error('Choose a file first.');
+    const out = await PDFLib.PDFDocument.create();
+    for (const f of files) {
+      const n = f.name.toLowerCase();
+      if (/\.docx$/.test(n)) await htmlToPdf(await docxBlocks(f), out);
+      else if (/\.(xlsx|xls|csv)$/.test(n)) await htmlToPdf(await sheetBlocks(f), out, true);
+      else if (/\.pptx$/.test(n)) await htmlToPdf(await slideBlocks(f), out, true);
+      else if (f.type.startsWith('image/')) await addImageToPdf(f, out);
+      else throw new Error(f.name + ' is not supported. Save old .doc or .ppt files as .docx or .pptx first.');
+    }
+    saveData(await out.save(), baseName(files[0]) + '.pdf', 'application/pdf');
+  }));
+
+  $('fromPdfBtn').addEventListener('click', () => runJob($('fromPdfBtn'), $('fromPdfStatus'), async () => {
+    const f = $('fromPdfInput').files[0];
+    if (!f) throw new Error('Choose a PDF first.');
+    await convertFromPdf(f, $('fromPdfType').value);
+  }));
+
+  // --- 4. Edit PDF (Page removal + visual redaction) ------------------
+  let editFile = null, editDoc = null;
+  const removedPages = new Set();
+  const markThumb = (el, n) => {
+    const on = removedPages.has(n);
+    el.style.opacity = on ? '.35' : '1';
+    el.style.outline = on ? '3px solid #b91c1c' : '1px solid #d1d5db';
+    el.setAttribute('aria-pressed', String(on));
+  };
+
+  $('editInput').addEventListener('change', async () => {
+    const f = $('editInput').files[0], grid = $('thumbs'), st = $('editStatus');
+    removedPages.clear(); grid.innerHTML = ''; editFile = editDoc = null;
+    if (!f) return;
+    try {
+      st.textContent = 'Loading pages…';
+      const d = await openPdfJs(f); editFile = f; editDoc = d;
+      for (let n = 1; n <= d.numPages; n++) {
+        const p = await d.getPage(n), v = p.getViewport({ scale: 110 / p.getViewport({ scale: 1 }).width });
+        if (editDoc !== d) return;
+        const b = document.createElement('button'), c = document.createElement('canvas');
+        b.type = 'button'; b.className = 'secondary'; b.style.padding = '4px';
+        c.width = v.width; c.height = v.height;
+        b.append(c, document.createElement('br'), 'Page ' + n);
+        grid.appendChild(b); markThumb(b, n);
+        b.addEventListener('click', () => { removedPages.has(n) ? removedPages.delete(n) : removedPages.add(n); markThumb(b, n); });
+        await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+      }
+      st.textContent = 'Tap the pages you want to remove.';
+    } catch (e) { st.textContent = 'Could not open this PDF: ' + e.message; }
+  });
+
+  async function findTextBoxes(page, view, term) {
+    const boxes = [], m = document.createElement('canvas').getContext('2d');
+    m.font = '100px Arial';
+    for (const r of await extractLines(page)) {
+      let text = ''; const map = [];
+      r.items.forEach((i, k) => {
+        const prev = r.items[k - 1];
+        if (prev && i.transform[4] - prev.transform[4] - prev.width > 1.5 && !/\s$/.test(text)) { text += ' '; map.push(null); }
+        const total = m.measureText(i.str).width || 1;
+        for (let j = 0; j < i.str.length; j++) {
+          map.push({ i, a: m.measureText(i.str.slice(0, j)).width / total, b: m.measureText(i.str.slice(0, j + 1)).width / total });
+          text += i.str[j];
+        }
+      });
+      const low = text.toLowerCase();
+      for (let at = low.indexOf(term); at > -1; at = low.indexOf(term, at + term.length)) {
+        for (const c of map.slice(at, at + term.length)) {
+          if (!c) continue;
+          const t = c.i.transform, h = Math.abs(t[3]) || c.i.height || 10, x0 = t[4] + c.i.width * c.a, x1 = t[4] + c.i.width * c.b;
+          const [a, b, d, e] = view.convertToViewportRectangle([x0 - 1, t[5] - h * 0.25, x1 + 1, t[5] + h]);
+          boxes.push([Math.min(a, d), Math.min(b, e), Math.abs(d - a), Math.abs(e - b)]);
+        }
+      }
+    }
+    return boxes;
+  }
+
+  $('editBtn').addEventListener('click', () => runJob($('editBtn'), $('editStatus'), async () => {
+    if (!editDoc) throw new Error('Choose a PDF first.');
+    const term = $('removeText').value.trim().toLowerCase();
+    if (!term && !removedPages.size) throw new Error('Select pages or type the text to remove.');
+    if (removedPages.size === editDoc.numPages) throw new Error('You cannot remove every page.');
+    const src = await PDFLib.PDFDocument.load(await editFile.arrayBuffer()), out = await PDFLib.PDFDocument.create();
+    let hits = 0;
+    for (let n = 1; n <= editDoc.numPages; n++) {
+      if (removedPages.has(n)) continue;
+      let boxes = [], p, v;
+      if (term) { p = await editDoc.getPage(n); v = p.getViewport({ scale: 2 }); boxes = await findTextBoxes(p, v, term); }
+      if (!boxes.length) { const [cp] = await out.copyPages(src, [n - 1]); out.addPage(cp); continue; }
+      hits++;
+      const c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
+      const x = c.getContext('2d');
+      await p.render({ canvasContext: x, viewport: v }).promise;
+      x.fillStyle = '#fff'; boxes.forEach((b) => x.fillRect(...b));
+      out.addPage([v.width / 2, v.height / 2]).drawImage(await out.embedJpg(await canvasToJpegBytes(c)), { x: 0, y: 0, width: v.width / 2, height: v.height / 2 });
+    }
+    if (term && !hits && !removedPages.size) throw new Error('That text was not found.');
+    saveData(await out.save(), baseName(editFile) + '-edited.pdf', 'application/pdf');
+    return `Done. Removed ${removedPages.size} page(s)` + (term ? `; erased text on ${hits} page(s). Open the file and check it before sharing.` : '.');
+  }));
+})();
+</script>
+</body>
+</html>
